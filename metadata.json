@@ -1,0 +1,6 @@
+{
+  "name": "OurMoments",
+  "description": "Create a personalized surprise page in 2 minutes and send it as a link. Birthdays, proposals, apologies, anniversaries and more.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

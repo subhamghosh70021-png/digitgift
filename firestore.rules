@@ -1,0 +1,249 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable hardened primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidGiftId(id) {
+      return id is string
+        && id.size() >= 12
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhotoIndex(id) {
+      return id is string
+        && id.size() == 1
+        && id.matches('^[0-4]$');
+    }
+
+    function isValidAudioChunkIndex(id) {
+      return id is string
+        && id.size() == 1
+        && id.matches('^[0-9]$');
+    }
+
+    function isValidImageDataUrl(val) {
+      return val is string
+        && val.size() >= 28
+        && val.size() <= 180000
+        && (
+          val[0:23] == 'data:image/jpeg;base64,'
+          || val[0:22] == 'data:image/png;base64,'
+          || val[0:23] == 'data:image/webp;base64,'
+        );
+    }
+
+    function isValidMusicFields(data) {
+      return data.musicMode in ['musicbox', 'lullaby', 'warm', 'custom', 'none']
+        && data.musicTitle is string
+        && data.musicTitle.size() <= 80
+        && data.audioMime is string
+        && data.audioMime.size() <= 32
+        && data.audioChunkCount is int
+        && (
+          (
+            data.musicMode == 'custom'
+            && data.musicTitle.size() >= 1
+            && data.audioMime in [
+              'audio/mpeg',
+              'audio/mp4',
+              'audio/wav',
+              'audio/ogg',
+              'audio/webm',
+              'audio/aac'
+            ]
+            && data.audioChunkCount >= 1
+            && data.audioChunkCount <= 10
+          )
+          || (
+            data.musicMode != 'custom'
+            && data.musicTitle == ''
+            && data.audioMime == ''
+            && data.audioChunkCount == 0
+          )
+        );
+    }
+
+    // --- Validation blueprints (verbatim limits from firebase-blueprint.json) ---
+    function isValidGift(data) {
+      return data.keys().hasAll([
+          'template', 'recipientName', 'senderName',
+          'turningAge', 'birthdayDate', 'cakeFlavor', 'balloons',
+          'letter', 'photoCount', 'musicMode', 'musicTitle',
+          'audioMime', 'audioChunkCount', 'createdAt', 'expiresAt'
+        ])
+        && data.keys().hasOnly([
+          'template', 'recipientName', 'senderName',
+          'turningAge', 'birthdayDate', 'cakeFlavor', 'balloons',
+          'letter', 'photoCount', 'musicMode', 'musicTitle',
+          'audioMime', 'audioChunkCount', 'createdAt', 'expiresAt'
+        ])
+        && data.template == 'birthday'
+        && data.recipientName is string
+        && data.recipientName.size() >= 1
+        && data.recipientName.size() <= 40
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 40
+        && data.turningAge is string
+        && data.turningAge.size() <= 3
+        && data.turningAge.matches('^([0-9]{1,3})?$')
+        && data.birthdayDate is string
+        && data.birthdayDate.size() <= 10
+        && data.birthdayDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && data.cakeFlavor in ['chocolate', 'strawberry', 'vanilla']
+        && data.balloons is list
+        && data.balloons.size() >= 1
+        && data.balloons.size() <= 6
+        && data.balloons[0] is string
+        && data.balloons[0].size() >= 1
+        && data.balloons[0].size() <= 120
+        && (data.balloons.size() < 2 || (data.balloons[1] is string && data.balloons[1].size() >= 1 && data.balloons[1].size() <= 120))
+        && (data.balloons.size() < 3 || (data.balloons[2] is string && data.balloons[2].size() >= 1 && data.balloons[2].size() <= 120))
+        && (data.balloons.size() < 4 || (data.balloons[3] is string && data.balloons[3].size() >= 1 && data.balloons[3].size() <= 120))
+        && (data.balloons.size() < 5 || (data.balloons[4] is string && data.balloons[4].size() >= 1 && data.balloons[4].size() <= 120))
+        && (data.balloons.size() < 6 || (data.balloons[5] is string && data.balloons[5].size() >= 1 && data.balloons[5].size() <= 120))
+        && data.letter is string
+        && data.letter.size() >= 1
+        && data.letter.size() <= 500
+        && data.photoCount is int
+        && data.photoCount >= 0
+        && data.photoCount <= 5
+        && isValidMusicFields(data)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time
+        && data.expiresAt is timestamp
+        && data.expiresAt > request.time
+        && data.expiresAt <= request.time + duration.value(91, 'd');
+    }
+
+    function isValidGiftPhoto(data, photoId) {
+      return data.keys().hasAll(['index', 'dataUrl', 'caption', 'createdAt'])
+        && data.keys().hasOnly(['index', 'dataUrl', 'caption', 'createdAt'])
+        && data.index is int
+        && data.index >= 0
+        && data.index <= 4
+        && string(data.index) == photoId
+        && isValidImageDataUrl(data.dataUrl)
+        && data.caption is string
+        && data.caption.size() <= 80
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidGiftAudioChunk(data, chunkId) {
+      return data.keys().hasAll(['index', 'data', 'createdAt'])
+        && data.keys().hasOnly(['index', 'data', 'createdAt'])
+        && data.index is int
+        && data.index >= 0
+        && data.index <= 9
+        && string(data.index) == chunkId
+        && data.data is string
+        && data.data.size() >= 1
+        && data.data.size() <= 180000
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidWaitlist(data) {
+      return data.keys().hasAll(['product', 'email', 'createdAt'])
+        && data.keys().hasOnly(['product', 'email', 'createdAt'])
+        && data.product == 'rakshabandhan'
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 120
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll(['name', 'contact', 'message', 'createdAt'])
+        && data.keys().hasOnly(['name', 'contact', 'message', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.contact is string
+        && data.contact.size() >= 3
+        && data.contact.size() <= 120
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 1000
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection: gifts (zero PII; account-free write-once; capability-URL get by random ID) ---
+    match /gifts/{giftId} {
+      allow get: if isValidGiftId(giftId);
+      allow list: if false;
+      allow create: if isValidGiftId(giftId) && isValidGift(incoming());
+      allow update: if false;
+      allow delete: if false;
+
+      // --- Subcollection: photos (write-once, indexed 0-4, created atomically with parent) ---
+      match /photos/{photoId} {
+        allow get: if isValidGiftId(giftId)
+          && isValidPhotoIndex(photoId)
+          && exists(/databases/$(database)/documents/gifts/$(giftId));
+        allow list: if false;
+        allow create: if isValidGiftId(giftId)
+          && isValidPhotoIndex(photoId)
+          && isValidGiftPhoto(incoming(), photoId)
+          && !exists(/databases/$(database)/documents/gifts/$(giftId))
+          && existsAfter(/databases/$(database)/documents/gifts/$(giftId))
+          && incoming().index < getAfter(/databases/$(database)/documents/gifts/$(giftId)).data.photoCount;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // --- Subcollection: audio (write-once base64 chunks, indexed 0-9, created atomically with parent) ---
+      match /audio/{chunkId} {
+        allow get: if isValidGiftId(giftId)
+          && isValidAudioChunkIndex(chunkId)
+          && exists(/databases/$(database)/documents/gifts/$(giftId));
+        allow list: if false;
+        allow create: if isValidGiftId(giftId)
+          && isValidAudioChunkIndex(chunkId)
+          && isValidGiftAudioChunk(incoming(), chunkId)
+          && !exists(/databases/$(database)/documents/gifts/$(giftId))
+          && existsAfter(/databases/$(database)/documents/gifts/$(giftId))
+          && getAfter(/databases/$(database)/documents/gifts/$(giftId)).data.musicMode == 'custom'
+          && incoming().index < getAfter(/databases/$(database)/documents/gifts/$(giftId)).data.audioChunkCount;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: waitlist (PII isolated, account-free write-only) ---
+    match /waitlist/{entryId} {
+      allow read: if false;
+      allow create: if isValidId(entryId) && isValidWaitlist(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: supportMessages (PII isolated, account-free write-only) ---
+    match /supportMessages/{messageId} {
+      allow read: if false;
+      allow create: if isValidId(messageId) && isValidSupportMessage(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

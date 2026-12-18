@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "Gift": {
+      "title": "Gift",
+      "description": "A published interactive Birthday surprise page addressed by a high-entropy random document ID. Created without an account; contains no PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "template": {
+          "type": "string",
+          "description": "Gift experience template identifier.",
+          "enum": ["birthday"]
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Display first name of the birthday recipient.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name signed at the bottom of the letter.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "turningAge": {
+          "type": "string",
+          "description": "Optional numeric age string.",
+          "maxLength": 3,
+          "pattern": "^([0-9]{1,3})?$"
+        },
+        "birthdayDate": {
+          "type": "string",
+          "description": "Optional ISO date (YYYY-MM-DD) for midnight countdown gating.",
+          "maxLength": 10,
+          "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
+        },
+        "cakeFlavor": {
+          "type": "string",
+          "description": "Selected two-tier cake theme.",
+          "enum": ["chocolate", "strawberry", "vanilla"]
+        },
+        "balloons": {
+          "type": "array",
+          "description": "Bounded list of 1 to 6 short reasons revealed when popping balloons (max 120 chars each)."
+        },
+        "letter": {
+          "type": "string",
+          "description": "Personal birthday letter shown inside the wax-sealed envelope.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Count of uploaded memory photos in the photos subcollection (0 to 5)."
+        },
+        "musicMode": {
+          "type": "string",
+          "description": "Selected background music preset, custom uploaded song, or silent.",
+          "enum": ["musicbox", "lullaby", "warm", "custom", "none"]
+        },
+        "musicTitle": {
+          "type": "string",
+          "description": "Optional display title for an uploaded custom song (empty when not custom).",
+          "maxLength": 80
+        },
+        "audioMime": {
+          "type": "string",
+          "description": "Normalized MIME type of custom uploaded audio (empty when not custom).",
+          "maxLength": 32
+        },
+        "audioChunkCount": {
+          "type": "integer",
+          "description": "Count of base64 audio chunks in the audio subcollection (1 to 10 when custom, else 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set at creation."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp 90 days after creation when the link expires."
+        }
+      },
+      "required": [
+        "template",
+        "recipientName",
+        "senderName",
+        "turningAge",
+        "birthdayDate",
+        "cakeFlavor",
+        "balloons",
+        "letter",
+        "photoCount",
+        "musicMode",
+        "musicTitle",
+        "audioMime",
+        "audioChunkCount",
+        "createdAt",
+        "expiresAt"
+      ]
+    },
+    "GiftPhoto": {
+      "title": "GiftPhoto",
+      "description": "An individual client-compressed memory photo attached to a Gift (write-once, indexed 0-4, created atomically with parent Gift).",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Zero-based display order matching document ID (0 to 4)."
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed image data URI (JPEG/WebP/PNG) bounded to fit safely inside a compact document.",
+          "minLength": 28,
+          "maxLength": 180000
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional Polaroid caption displayed beneath the photo.",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set at creation."
+        }
+      },
+      "required": ["index", "dataUrl", "caption", "createdAt"]
+    },
+    "GiftAudioChunk": {
+      "title": "GiftAudioChunk",
+      "description": "A single base64-encoded chunk of optional custom background music attached to a Gift (write-once, indexed 0-9, created atomically with parent Gift).",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Zero-based chunk order matching document ID (0 to 9)."
+        },
+        "data": {
+          "type": "string",
+          "description": "Pure base64 payload slice bounded to 180,000 characters.",
+          "minLength": 1,
+          "maxLength": 180000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set at creation."
+        }
+      },
+      "required": ["index", "data", "createdAt"]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Write-only email notification request for upcoming templates (PII isolated; no client reads).",
+      "type": "object",
+      "properties": {
+        "product": {
+          "type": "string",
+          "description": "Upcoming occasion identifier.",
+          "enum": ["rakshabandhan"]
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address for launch notification.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set at creation."
+        }
+      },
+      "required": ["product", "email", "createdAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Write-only contact form message (PII isolated; no client reads).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "contact": {
+          "type": "string",
+          "description": "Email or WhatsApp number for reply.",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "description": "Support inquiry body.",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set at creation."
+        }
+      },
+      "required": ["name", "contact", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/gifts/{giftId}": {
+      "schema": { "$ref": "#/entities/Gift" },
+      "description": "Published birthday gifts keyed by 18-character random share IDs. Account-free create and single-doc get; list, update, and delete disabled."
+    },
+    "/gifts/{giftId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/GiftPhoto" },
+      "description": "Write-once compressed memory photos (0-4) belonging to a parent gift. Created atomically with parent; single-doc get allowed when parent exists; list, update, and delete disabled."
+    },
+    "/gifts/{giftId}/audio/{chunkId}": {
+      "schema": { "$ref": "#/entities/GiftAudioChunk" },
+      "description": "Write-once base64 chunks (0-9) for optional custom background music. Created atomically with parent; single-doc get allowed when parent exists; list, update, and delete disabled."
+    },
+    "/waitlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Write-only waitlist signups for Raksha Bandhan. No client read/update/delete."
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Write-only contact form inquiries. No client read/update/delete."
+    }
+  }
+}
